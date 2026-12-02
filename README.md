@@ -84,7 +84,10 @@ path, so a small path error is expected by construction. "Distance to label" als
 along the path, but the label itself comes from the module estimate. A recording with an
 independent position reference is needed to claim an absolute accuracy gain.
 
-Reproduce with `python scripts/evaluate.py artifacts/dnn.pt artifacts/lstm.pt`.
+![Hold-out positions of each method against the reference path](docs/holdout.png)
+
+Reproduce the table with `python scripts/evaluate.py artifacts/dnn.pt artifacts/lstm.pt` and the
+figure with `python scripts/plot_holdout.py artifacts/dnn.pt artifacts/lstm.pt`.
 
 ## References
 
