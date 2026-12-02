@@ -13,7 +13,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Anchor:
-    id: str  # DWM-1000 node id as printed on the serial line
+    id: str  # DWM-1001 node id as printed on the serial line
     x: float
     y: float
     z: float

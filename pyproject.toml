@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "uwb-positioning"
 version = "0.1.0"
-description = "UWB indoor positioning with DWM-1000 ranges and deep learning"
+description = "UWB indoor positioning with DWM-1001 ranges and deep learning"
 requires-python = ">=3.10"
 dependencies = [
     "numpy",

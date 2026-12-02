@@ -1,4 +1,4 @@
-"""Reading range measurements from the DWM-1000 tag (or from a recording).
+"""Reading range measurements from the DWM-1001 tag (or from a recording).
 
 The tag prints one line per measurement, for example::
 
