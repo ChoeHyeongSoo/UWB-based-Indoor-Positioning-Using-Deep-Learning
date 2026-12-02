@@ -49,7 +49,6 @@ optimizer = optim.Adam(model.parameters(), lr=learning_rate)
 
 # DWM-1000 Module Linux data process ==========================================
 def extract_data(line):
-    # Define patterns to extract specific data
     pattern1 = r'C4A7\[0.00,6.48,2.02\]=(.*?) '
     pattern2 = r'1374\[4.00,6.48,2.02\]=(.*?) '
     pattern3 = r'116D\[0.00,0.00,2.02\]=(.*?) '
@@ -125,3 +124,9 @@ if __name__ == "__main__":
 
 Plot으로 비교한 거 보이게 하면 좋음 !
 """
+def animate(ser, model):
+    anchors = [[0,0], [0,6.48], [4,0], [4,6.48]]
+    gt = # draw line using anchor coordinate
+    # matplot 활용 gt, anchor 표시 후,
+    # 실시간 이동좌표가 plot에 animate 가능하도록
+    
