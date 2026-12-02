@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uwb-positioning"
+version = "0.1.0"
+description = "UWB indoor positioning with DWM-1001 ranges and deep learning"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "torch",
+    "matplotlib",
+    "pyserial",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "scipy"]
+
+[tool.setuptools]
+packages = ["uwb_positioning"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

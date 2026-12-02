@@ -30,9 +30,10 @@
 3. [Simulation](#3-simulation)
 4. [Real-Time Embedded System](#4-real-time-embedded-system)
 5. [Insight](#5-insight)
-6. [Getting Started](#getting-started)
-7. [Repository Structure](#repository-structure)
-8. [References](#references)
+6. [Refactored Pipeline](#refactored-pipeline)
+7. [Getting Started](#getting-started)
+8. [Repository Structure](#repository-structure)
+9. [References](#references)
 
 ## 1. Theory
 
@@ -158,47 +159,80 @@ DWM-1001로 측정한 ToA로 위치를 예측하고, MSE를 지표로 HW(삼변�
 
 원으로 표시한 구간에서 HW 위치는 Ground Truth에서 안쪽으로 벗어나지만, DNN과 LSTM의 예측은 Ground Truth 근처에 유지된다. 특히 시퀀스의 시간적 패턴을 활용하는 LSTM이 DNN보다 Ground Truth에 더 가깝게 예측한다.
 
+## Refactored Pipeline
+
+위 실험에 쓰인 스크립트(MATLAB 전처리, 학습, 실시간 추론)를 하나의 Python 패키지 `uwb_positioning`으로 재구성했다. 원본 스크립트는 `legacy/`에 그대로 보존한다.
+
+- **전처리**: MATLAB 전처리(클러스터링 이상치 탐지, 사각형 경로로의 사영)를 Python으로 옮겼다. 기존 `groundtruth.csv`와 Ground Truth가 일치한다.
+- **분할**: 측정은 시계열이므로 무작위 분할 대신 마지막 20%를 홀드아웃으로 둔다. 스케일러는 학습 구간으로만 맞춰 모델 번들에 함께 저장한다.
+- **추론**: 평가와 실시간 추론이 같은 `Predictor`를 사용한다. 장비 없이도 기록된 세션을 재생(`--replay`)해 실시간 경로를 확인할 수 있다.
+
+홀드아웃(`session_01`의 마지막 20%, 5,343건) 결과이며 단위는 m이다.
+
+| 방법 | 경로 오차 평균 | 경로 오차 RMSE | 경로 오차 95% | 레이블까지 거리 평균 |
+|---|:---:|:---:|:---:|:---:|
+| 모듈 추정 | 0.132 | 0.163 | 0.306 | 0.132 |
+| 삼변측량 (최소제곱) | 0.118 | 0.173 | 0.334 | 0.199 |
+| DNN | 0.013 | 0.019 | 0.034 | 0.052 |
+| LSTM | 0.013 | 0.018 | 0.036 | 0.048 |
+
+![방법별 홀드아웃 예측 좌표를 기준 경로 위에 표시한 그림](docs/holdout.png)
+
+*그림 16. 방법별 홀드아웃 예측 좌표 (선: 기준 경로, 삼각형: 앵커)*
+
+이 수치는 레이블의 성격을 감안해 읽어야 한다. 모델은 기준 경로 위의 점을 출력하도록 학습되므로 경로 오차가 작게 나오는 것은 구조상 당연하다. "레이블까지 거리"는 경로 방향의 오차도 포함하지만 레이블 자체가 모듈 추정에서 만들어진다. 절대 정확도의 향상을 주장하려면 독립적인 위치 기준이 있는 측정이 필요하다. 3장과 5장의 MSE는 원본 스크립트(무작위 분할)의 결과이므로 이 표와 직접 비교할 수 없다.
+
 ## Getting Started
 
 ### Requirements
 
-- Python 3, PyTorch, scikit-learn, pandas, NumPy, SciPy, Matplotlib, pyserial
-- MATLAB (데이터 생성, 전처리, 삼변측량)
+- Python 3.10 이상 (PyTorch, scikit-learn, pandas, NumPy, Matplotlib, pyserial은 설치 시 함께 설치된다)
 - 실시간 추론: DWM-1001 모듈 (앵커 4개, 태그 1개)
+- `legacy/`의 MATLAB 스크립트를 실행할 때만 MATLAB이 필요하다.
 
 ```bash
-pip install torch scikit-learn pandas numpy scipy matplotlib pyserial
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
 ```
 
 ### Run
 
 ```bash
-# DNN 학습 (레포 루트에서 실행, 가중치는 UWB_Positioning/HW/hw_filtered_dnn.pth에 저장)
-python UWB_Positioning/HW/HW_DNN.py
+# 1. 태그에서 거리 수집 (장비 필요)
+python scripts/collect.py data/hw/raw/session_02.csv --port COM4
 
-# DNN 테스트 (HW 원시 데이터와 비교)
-python UWB_Positioning/HW/HW_test_DNN.py
+# 2. 레이블 생성: 모듈 추정을 기준 경로에 사영하고 이상치를 표시
+python scripts/preprocess.py data/hw/raw/session_01.csv
 
-# LSTM 학습 (groundtruth.csv, filtered_distance.csv, TOA.csv, Loc.csv를 현재 폴더에서 읽고 lstm_model.pth 저장)
-python HW_LSTM.py
+# 3. 학습 (artifacts/dnn.pt, artifacts/lstm.pt 저장)
+python scripts/train.py --model dnn
+python scripts/train.py --model lstm
 
-# 실시간 추론 (lstm_model.pth 필요, 코드의 port = "COM4"를 태그가 연결된 포트로 수정)
-python Real-time_Embedded.py
+# 4. 홀드아웃에서 모듈 추정 / 삼변측량 / DNN / LSTM 비교, 그림 생성
+python scripts/evaluate.py artifacts/dnn.pt artifacts/lstm.pt
+python scripts/plot_holdout.py artifacts/dnn.pt artifacts/lstm.pt
+
+# 5. 실시간 측위 (실시간 Plot)
+python scripts/realtime.py artifacts/lstm.pt --port COM4
+
+# 장비 없이 기록된 세션을 같은 코드 경로로 재생
+python scripts/realtime.py artifacts/lstm.pt --replay data/hw/raw/session_01.csv
 ```
+
+앵커 ID와 좌표, 기준 경로, 시리얼 포트 등 실험 환경은 `uwb_positioning/config.py` 한 곳에 정의되어 있다.
 
 ## Repository Structure
 
 ```
-UWB_Positioning/
-├── dataset_fixed coordinates/   # MATLAB 고정 좌표 ToA 데이터 생성
-├── Static/Model/                # 고정 좌표 DNN (2D, 3D)
-├── Dynamic/                     # MATLAB 이동 경로 데이터 생성, LSTM Tracking
-├── HW/                          # DWM-1001 실측 데이터 전처리(MATLAB), DNN·LSTM 학습, 실시간 추론
-│   ├── data/                    # 원시·필터링 데이터, 테스트셋
-│   ├── HW_DNN.py / HW_test_DNN.py
-│   ├── HW_LSTM.py
-│   └── Real-time_Embedded.py
-└── Trilateration/               # 삼변측량 (MATLAB)
+uwb_positioning/     # 라이브러리: 환경 설정, 시리얼 파싱, 전처리, 모델, 학습, 추론, 평가
+scripts/             # collect → preprocess → train → evaluate → realtime
+data/hw/raw/         # 기록된 세션 (앵커 4개까지의 거리 + 모듈 추정 좌표)
+data/hw/processed/   # 레이블이 붙은 세션 (기준 경로 위의 Ground Truth, 이상치 표시)
+artifacts/           # 학습된 모델 번들 (가중치 + 스케일러 + 시퀀스 길이 + 앵커 순서)
+tests/               # pytest
+figures/, docs/      # README 그림
+legacy/              # 원본 연구 스크립트 (시뮬레이션, MATLAB, 실험), 참고용으로 보존
 ```
 
 ## References
